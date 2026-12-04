@@ -1,13 +1,10 @@
 ﻿use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use iroh::{
-    blobs::{
-        rpc::client::blobs::WrapOption,
-        store::{ExportFormat, ExportMode},
-        ticket::BlobTicket,
-        util::SetTagOption,
-    },
-    node::Node,
+use iroh::{protocol::Router, Endpoint};
+use iroh_blobs::{
+    store::fs::FsStore,
+    ticket::BlobTicket,
+    BlobsProtocol,
 };
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -37,37 +34,39 @@ async fn main() -> Result<()> {
         .join("vela-state");
     tokio::fs::create_dir_all(&data_dir).await?;
 
-    let node = Node::persistent(data_dir).await?.spawn().await?;
-    let client = node.blobs();
+    let store = FsStore::load(data_dir).await?;
+    let endpoint = Endpoint::builder().discovery_n0().bind().await?;
 
     match cli.command {
         Commands::Send { path } => {
             let abs_path = tokio::fs::canonicalize(&path)
                 .await
                 .context("Ruta no encontrada")?;
-            println!("Indexando {:?}...", abs_path);
+            println!("Indexando y calculando hash BLAKE3 de {:?}...", abs_path);
 
-            let import_res = client
-                .add_from_path(abs_path, true, SetTagOption::Auto, WrapOption::NoWrap)
-                .await?
-                .finish()
-                .await?;
+            let tag = store.blobs().add_path(abs_path).await?;
+            let _ = endpoint.online().await;
+            let addr = endpoint.addr();
+            let ticket = BlobTicket::new(addr, tag.hash, tag.format);
 
-            let node_addr = node.net().node_addr().await?;
-            let ticket = BlobTicket::new(node_addr, import_res.hash, import_res.format)?;
+            let blobs = BlobsProtocol::new(&store, None);
+            let router = Router::builder(endpoint)
+                .accept(iroh_blobs::ALPN, blobs)
+                .spawn();
 
             println!("\nListo para enviar.");
             println!("En la otra computadora ejecuta:\n\n  vela receive {}\n", ticket);
+            println!("Presiona Ctrl+C cuando la transferencia haya finalizado.");
             tokio::signal::ctrl_c().await?;
+            router.shutdown().await?;
         }
         Commands::Receive { ticket, output } => {
             let parsed = BlobTicket::from_str(&ticket).context("Ticket inválido")?;
             println!("Conectando P2P...");
 
-            client
-                .download(parsed.hash(), parsed.node_addr().clone())
-                .await?
-                .finish()
+            let downloader = store.downloader(&endpoint);
+            downloader
+                .download(parsed.hash(), Some(parsed.addr().id))
                 .await?;
 
             let out_path = tokio::fs::canonicalize(&output)
@@ -75,21 +74,11 @@ async fn main() -> Result<()> {
                 .unwrap_or(output)
                 .join(parsed.hash().to_hex().to_string());
 
-            client
-                .export(
-                    parsed.hash(),
-                    out_path.clone(),
-                    ExportFormat::Blob,
-                    ExportMode::Copy,
-                )
-                .await?
-                .finish()
-                .await?;
-
-            println!("Transferencia completada en: {:?}", out_path);
+            store.blobs().export(parsed.hash(), out_path.clone()).await?;
+            println!("Transferencia completada y verificada en: {:?}", out_path);
+            endpoint.close().await;
         }
     }
 
-    node.shutdown().await?;
     Ok(())
 }
