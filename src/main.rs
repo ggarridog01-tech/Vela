@@ -45,9 +45,8 @@ async fn main() -> Result<()> {
             println!("Indexando y calculando hash BLAKE3 de {:?}...", abs_path);
 
             let tag = store.blobs().add_path(abs_path).await?;
-            let _ = endpoint.online().await;
-            let addr = endpoint.addr();
-            let ticket = BlobTicket::new(addr, tag.hash, tag.format);
+            let node_addr = endpoint.node_addr().await?;
+            let ticket = BlobTicket::new(node_addr, tag.hash, tag.format)?;
 
             let blobs = BlobsProtocol::new(&store, None);
             let router = Router::builder(endpoint)
@@ -66,7 +65,7 @@ async fn main() -> Result<()> {
 
             let downloader = store.downloader(&endpoint);
             downloader
-                .download(parsed.hash(), Some(parsed.addr().id))
+                .download(parsed.hash(), Some(parsed.node_addr().node_id))
                 .await?;
 
             let out_path = tokio::fs::canonicalize(&output)
