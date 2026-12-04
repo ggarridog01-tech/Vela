@@ -2,8 +2,8 @@
 use clap::{Parser, Subcommand};
 use iroh::{
     blobs::{
-        export::{ExportFormat, ExportMode},
         rpc::client::blobs::WrapOption,
+        store::{ExportFormat, ExportMode},
         ticket::BlobTicket,
         util::SetTagOption,
     },
