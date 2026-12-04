@@ -3,14 +3,11 @@ use clap::{Parser, Subcommand};
 use iroh::{
     blobs::{
         export::{ExportFormat, ExportMode},
-        net_protocol::Blobs,
         rpc::client::blobs::WrapOption,
-        store::fs::Store as FsStore,
         ticket::BlobTicket,
         util::SetTagOption,
     },
-    net::Endpoint,
-    protocol::Router,
+    node::Node,
 };
 use std::path::PathBuf;
 use std::str::FromStr;
@@ -40,16 +37,8 @@ async fn main() -> Result<()> {
         .join("vela-state");
     tokio::fs::create_dir_all(&data_dir).await?;
 
-    let store = FsStore::load(data_dir).await?;
-    let endpoint = Endpoint::builder().discovery_n0().bind().await?;
-    let blobs = Blobs::builder(store).build(&endpoint);
-
-    let router = Router::builder(endpoint)
-        .accept(iroh::blobs::ALPN, blobs.clone())
-        .spawn()
-        .await?;
-
-    let client = blobs.client();
+    let node = Node::persistent(data_dir).await?.spawn().await?;
+    let client = node.blobs();
 
     match cli.command {
         Commands::Send { path } => {
@@ -64,7 +53,7 @@ async fn main() -> Result<()> {
                 .finish()
                 .await?;
 
-            let node_addr = router.endpoint().node_addr().await?;
+            let node_addr = node.net().node_addr().await?;
             let ticket = BlobTicket::new(node_addr, import_res.hash, import_res.format)?;
 
             println!("\nListo para enviar.");
@@ -101,6 +90,6 @@ async fn main() -> Result<()> {
         }
     }
 
-    router.shutdown().await?;
+    node.shutdown().await?;
     Ok(())
 }

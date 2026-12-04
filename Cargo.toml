@@ -1,6 +1,6 @@
 ﻿[package]
 name = "vela"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2021"
 
 [dependencies]
@@ -8,5 +8,4 @@ anyhow = "1.0.86"
 clap = { version = "4.5.16", features = ["derive"] }
 dirs = "5.0.1"
 iroh = "0.26.0"
-iroh-blobs = { version = "0.26.0", features = ["fs-store"] }
 tokio = { version = "1.40.0", features = ["full"] }
