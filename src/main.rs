@@ -1,6 +1,6 @@
 ﻿use anyhow::{Context, Result};
 use clap::{Parser, Subcommand};
-use iroh::{protocol::Router, Endpoint};
+use iroh::{endpoint::presets, protocol::Router, Endpoint};
 use iroh_blobs::{
     store::fs::FsStore,
     ticket::BlobTicket,
@@ -35,7 +35,7 @@ async fn main() -> Result<()> {
     tokio::fs::create_dir_all(&data_dir).await?;
 
     let store = FsStore::load(data_dir).await?;
-    let endpoint = Endpoint::builder().discovery_n0().bind().await?;
+    let endpoint = Endpoint::bind(presets::N0).await?;
 
     match cli.command {
         Commands::Send { path } => {
