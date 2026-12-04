@@ -2,7 +2,6 @@
 name = "vela"
 version = "0.1.0"
 edition = "2021"
-description = "Envía archivos y carpetas entre computadoras: directo, cifrado de extremo a extremo y reanudable."
 
 [dependencies]
 anyhow = "1.0"
