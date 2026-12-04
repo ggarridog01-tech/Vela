@@ -1,0 +1,25 @@
+﻿name: Release Vela
+on:
+  push:
+    tags:
+      - 'v*'
+permissions:
+  contents: write
+jobs:
+  build-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo build --release
+      - shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist
+          Compress-Archive -Path target/release/vela.exe -DestinationPath dist/vela-windows-x86_64.zip
+          $hash = (Get-FileHash dist/vela-windows-x86_64.zip -Algorithm SHA256).Hash
+          "$hash  vela-windows-x86_64.zip" | Out-File -Encoding ascii dist/SHA256SUMS.txt
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/vela-windows-x86_64.zip
+            dist/SHA256SUMS.txt
