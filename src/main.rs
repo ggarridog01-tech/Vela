@@ -4,7 +4,7 @@ use data_encoding::BASE64URL_NOPAD;
 use indicatif::{ProgressBar, ProgressStyle};
 use iroh::{endpoint::presets, protocol::Router, Endpoint};
 use iroh_blobs::{store::fs::FsStore, ticket::BlobTicket, BlobsProtocol};
-use mainline::{Dht, Id, MutableItem};
+use mainline::{Dht, MutableItem};
 use rand::seq::SliceRandom;
 use serde::{Deserialize, Serialize};
 use std::path::PathBuf;
@@ -155,10 +155,10 @@ async fn main() -> Result<()> {
                 spinner.enable_steady_tick(Duration::from_millis(80));
 
                 let keypair = derive_dht_keypair(&code_or_ticket);
-                let target_id = Id::from_bytes(keypair.verifying_key().to_bytes())?;
+                let pub_key = *keypair.verifying_key().as_bytes();
                 let found = tokio::task::spawn_blocking(move || -> Result<String> {
                     let dht = Dht::client()?;
-                    let item = dht.get_mutable(&target_id, None).next().context("Codigo no encontrado en DHT")?;
+                    let item = dht.get_mutable(&pub_key, None, None).next().context("Codigo no encontrado en DHT")?;
                     Ok(String::from_utf8(item.value().to_vec())?)
                 }).await??;
                 spinner.finish_and_clear();
