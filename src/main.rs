@@ -54,13 +54,13 @@ struct VelaPayload {
 
 impl VelaPayload {
     fn encode(&self) -> Result<String> {
-        let json = serde_json::to_vec(self)?;
+        let json = postcard::to_allocvec(self)?;
         Ok(format!("vela1{}", BASE64URL_NOPAD.encode(&json)))
     }
     fn decode(input: &str) -> Result<Self> {
         let raw = input.strip_prefix("vela1").context("Formato de ticket invalido")?;
         let bytes = BASE64URL_NOPAD.decode(raw.as_bytes()).context("Error al decodificar ticket")?;
-        Ok(serde_json::from_slice(&bytes)?)
+        Ok(postcard::from_bytes(&bytes)?)
     }
 }
 
@@ -156,11 +156,11 @@ async fn main() -> Result<()> {
 
                 let keypair = derive_dht_keypair(&code_or_ticket);
                 let pub_key = *keypair.verifying_key().as_bytes();
-                let found = tokio::task::spawn_blocking(move || -> Result<String> {
+                let found = tokio::time::timeout(Duration::from_secs(15), tokio::task::spawn_blocking(move || -> Result<String> {
                     let dht = Dht::client()?;
                     let item = dht.get_mutable(&pub_key, None, None).next().context("Codigo no encontrado en DHT")?;
                     Ok(String::from_utf8(item.value().to_vec())?)
-                }).await??;
+                })).await.context("Tiempo agotado (15s) buscando el codigo en DHT")???;
                 spinner.finish_and_clear();
                 found
             };
