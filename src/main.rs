@@ -158,7 +158,7 @@ async fn main() -> Result<()> {
                 let target_id = Id::from_bytes(keypair.verifying_key().to_bytes())?;
                 let found = tokio::task::spawn_blocking(move || -> Result<String> {
                     let dht = Dht::client()?;
-                    let item = dht.get_mutable(&target_id, None, None).context("Codigo no encontrado en DHT")?;
+                    let item = dht.get_mutable(&target_id, None).next().context("Codigo no encontrado en DHT")?;
                     Ok(String::from_utf8(item.value().to_vec())?)
                 }).await??;
                 spinner.finish_and_clear();
