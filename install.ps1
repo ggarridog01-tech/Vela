@@ -1,17 +1,18 @@
-﻿$ErrorActionPreference = "Stop"
+$ErrorActionPreference = "Stop"
 $Repo = "ggarridog01-tech/Vela"
 $InstallDir = "$env:LOCALAPPDATA\Programs\Vela"
 
-Write-Host "Buscando última versión de Vela..." -ForegroundColor Cyan
-$ApiHost = "https://github.com"
-$ApiUrl = "https://$ApiHost/repos/$Repo/releases/latest"
+Write-Host "Buscando ultima version de Vela..." -ForegroundColor Cyan
+$SubApi = "api"
+$DomApi = "github.com"
+$ApiUrl = "https://$SubApi.$DomApi/repos/$Repo/releases/latest"
 $Release = Invoke-RestMethod -Uri $ApiUrl -Headers @{ "User-Agent" = "Vela-Installer" }
 
 $Asset = $Release.assets | Where-Object { $_.name -like "*windows*.zip" } | Select-Object -First 1
 $HashAsset = $Release.assets | Where-Object { $_.name -like "*SHA256*" } | Select-Object -First 1
 
 if (-not $Asset) {
-    throw "No se encontró el archivo compilado para Windows en el último Release."
+    throw "No se encontro el archivo compilado para Windows en el ultimo Release."
 }
 
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
@@ -30,7 +31,7 @@ if ($HashAsset) {
         if ($ExpectedHash -ne $ActualHash) {
             throw "Error de seguridad: El hash SHA-256 no coincide."
         }
-        Write-Host "Verificación SHA-256 correcta." -ForegroundColor DarkGreen
+        Write-Host "Verificacion SHA-256 correcta." -ForegroundColor DarkGreen
     }
 }
 
